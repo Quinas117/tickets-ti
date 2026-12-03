@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tickets de TI</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f5f1;--card:#fff;--tx:#1f2328;--mut:#6b7280;--bd:#e2e0d8;--ac:#1f6feb;--ac2:#dbe8ff;--bad:#c62828;--ok:#2e7d32;--warn:#b26a00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#16181c;--card:#1f2228;--tx:#e8e8e6;--mut:#9aa0a8;--bd:#33373f;--ac:#6ea8ff;--ac2:#243350;--bad:#ef8a8a;--ok:#7fcf84;--warn:#e8b25c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#16181c;--card:#1f2228;--tx:#e8e8e6;--mut:#9aa0a8;--bd:#33373f;--ac:#6ea8ff;--ac2:#243350;--bad:#ef8a8a;--ok:#7fcf84;--warn:#e8b25c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:12px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+nav button.on{background:var(--ac2);border-color:var(--ac);font-weight:600}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:24px}.kpi span{color:var(--mut);font-size:12px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.bar{display:grid;grid-template-columns:170px 1fr 44px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.bar div.t{background:var(--ac2);border-radius:5px;height:14px}.bar div.t i{display:block;height:100%;background:var(--ac);border-radius:5px}
+.bar em{font-style:normal;text-align:right;color:var(--mut)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
+label.w{grid-column:1/-1}textarea{min-height:60px;resize:vertical}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);vertical-align:top}
+th{color:var(--mut);font-weight:600;white-space:nowrap}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--ac2);font-size:12px;white-space:nowrap}
+.late{color:var(--bad);font-weight:600}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+#note{font-size:12px;color:var(--warn);margin-bottom:8px}.hide{display:none}.mut{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>Tickets de TI</h1>
+<div class="sub">Registo pessoal de pedidos e incidentes. Os dados ficam guardados neste computador.</div>
+<div id="note"></div>
+<nav id="nav"></nav>
+<section id="v-dash"></section>
+<section id="v-list" class="hide"></section>
+<section id="v-form" class="hide"></section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CATS=["Impressoras","Rede","Contas e acessos","Software","Equipamento","Telefones","Servidores","Outro"];
+const EST=["Aberto","Em curso","À espera","Resolvido"],PRI=["Baixa","Normal","Alta","Urgente"],TIPO=["Incidente","Pedido"];
+const LS="tickets_ti_v1";
+const SERV={"Presidência e gabinetes":["Gabinete de Apoio à Presidência","Gabinete de Apoio à Vereação","Gabinete de Comunicação","Gabinete de Apoio ao Agricultor e ao Investidor","Gabinete de Desenvolvimento Económico e Gestão de Candidaturas","Gabinete de Inclusão, Igualdade e Inserção Profissional","Autoridade Sanitária e Veterinário Municipal","Proteção Civil","Controlo de Gestão, Auditoria e Qualidade","Equipa de Projeto"],"Departamento de Administração Geral":["Apoio Técnico e Administrativo (Adm. Geral)"],"Divisão Administrativa":["Recursos Humanos","Expediente Geral e Arquivo","Taxas e Licenças","Atendimento Público / Balcão Único","Gabinete Jurídico e Contencioso","Gabinete de Informática","Núcleo de Apoio Operacional"],"Divisão de Gestão Financeira":["Contabilidade","Património","Gestão de Candidaturas e Financiamentos","Compras e Gestão de Stocks","Tesouraria"],"Divisão de Obras e Ambiente":["Fiscalização","Obras Particulares","Estudos e Projetos","Empreitadas","Contratação Pública","Gestão Florestal, Recursos Naturais e Jardins","Água, Saneamento e Resíduos Sólidos e Urbanos","Cemitérios, Feiras e Mercados","Energia e Sustentabilidade","Administração Direta"],"Divisão de Desenvolvimento Social":["Ação Social","Saúde","Gabinete de Migração","Apoio Técnico e Administrativo (Desenv. Social)","Gabinete de Desporto","Manutenção dos Equipamentos Municipais","Educação","Atividades de Animação e Apoio","Atividades de Enriquecimento Curricular","Cultura / Biblioteca Municipal","Promoção Turística / Loja Interativa de Turismo","Promoção de Eventos"]};
+let T=[],col=null,view="dash",edit=null,mon=new Date().toISOString().slice(0,7),fEst="",fQ="",dl=null;
+const pad=n=>String(n).padStart(2,"0");
+const nowLocal=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes())};
+const note=m=>{$("#note").textContent=m||""};
+function loadLocal(){try{T=JSON.parse(localStorage.getItem(LS)||"[]")}catch(e){T=[]}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(T))}catch(e){note("Não foi possível guardar neste navegador.")}}
+async function reload(){T=await pywebview.api.listar();render()}
+function init(){render();if(window.pywebview&&pywebview.api)reload();else window.addEventListener("pywebviewready",reload)}
+async function put(t){await pywebview.api.guardar(t);await reload()}
+async function rm(id){if(!confirm("Apagar o ticket #"+id+"?"))return;await pywebview.api.apagar(id);await reload()}
+const nextId=()=>T.reduce((m,t)=>Math.max(m,t.id),0)+1;
+const isOpen=t=>t.estado!=="Resolvido";
+const hrs=m=>(m/60).toFixed(1).replace(".",",")+" h";
+const fd=s=>s?s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4)+(s.length>10?" "+s.slice(11,16):""):"";
+function bars(rows,fmt,lim){
+  rows=rows.filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,lim||7);
+  if(!rows.length)return'<div class="mut">Sem dados.</div>';
+  const mx=rows[0][1];
+  return rows.map(r=>'<div class="bar"><span>'+E(r[0])+'</span><div class="t"><i style="width:'+(r[1]/mx*100)+'%"></i></div><em>'+E(fmt?fmt(r[1]):r[1])+'</em></div>').join("");
+}
+function group(a,key,val){const m={};a.forEach(t=>{const k=key(t)||"—";m[k]=(m[k]||0)+val(t)});return Object.entries(m)}
+function dash(){
+  const today=new Date().toISOString().slice(0,10);
+  const M=T.filter(t=>(t.abertura||"").slice(0,7)===mon);
+  const res=T.filter(t=>t.estado==="Resolvido"&&(t.fecho||"").slice(0,7)===mon);
+  const abertos=T.filter(isOpen),late=abertos.filter(t=>t.prazo&&t.prazo<today);
+  const avg=res.length?res.reduce((s,t)=>s+Math.max(0,new Date(t.fecho)-new Date(t.abertura)),0)/res.length/36e5:0;
+  const mins=M.reduce((s,t)=>s+(+t.min||0),0);
+  const months=[];const d0=new Date(mon+"-01T12:00");
+  for(let i=5;i>=0;i--){const d=new Date(d0.getFullYear(),d0.getMonth()-i,1,12);const k=d.getFullYear()+"-"+pad(d.getMonth()+1);months.push([k.slice(5)+"/"+k.slice(2,4),T.filter(t=>(t.abertura||"").slice(0,7)===k).length])}
+  const rep=group(T.filter(t=>t.equip),t=>t.equip.trim().toLowerCase(),()=>1).filter(r=>r[1]>1);
+  const old=abertos.slice().sort((a,b)=>(a.abertura||"").localeCompare(b.abertura||"")).slice(0,5);
+  $("#v-dash").innerHTML=
+  '<div class="row"><label style="flex-direction:row;align-items:center;gap:8px">Mês <input type="month" id="mon" value="'+mon+'"></label></div>'+
+  '<div class="kpis">'+
+  '<div class="kpi"><b>'+abertos.length+'</b><span>Abertos agora</span></div>'+
+  '<div class="kpi"><b class="'+(late.length?"late":"")+'">'+late.length+'</b><span>Em atraso</span></div>'+
+  '<div class="kpi"><b>'+M.length+'</b><span>Registados no mês</span></div>'+
+  '<div class="kpi"><b>'+res.length+'</b><span>Resolvidos no mês</span></div>'+
+  '<div class="kpi"><b>'+hrs(mins)+'</b><span>Horas no mês</span></div>'+
+  '<div class="kpi"><b>'+(res.length?(avg<48?avg.toFixed(1).replace(".",",")+" h":(avg/24).toFixed(1).replace(".",",")+" d"):"—")+'</b><span>Tempo médio de resolução</span></div></div>'+
+  '<div class="g2">'+
+  '<div class="card"><h2>Tickets por serviço (mês)</h2>'+bars(group(M,t=>t.servico,()=>1),null,50)+'</div>'+
+  '<div class="card"><h2>Últimos 6 meses</h2>'+bars(months.slice().reverse().map(x=>x),null).replace(/<div class="bar">/g,'<div class="bar">')+'</div>'+
+  '<div class="card"><h2>Problemas que se repetem</h2>'+bars(rep)+'<div class="sub" style="margin:6px 0 0">Equipamentos com mais de um ticket.</div></div>'+
+  '</div>'+
+  '<div class="card"><h2>Pendentes mais antigos</h2>'+(old.length?'<div class="tw"><table><tr><th>#</th><th>Abertura</th><th>Serviço</th><th>Descrição</th><th>Estado</th></tr>'+old.map(t=>'<tr><td>'+t.id+'</td><td>'+fd(t.abertura)+'</td><td>'+E(t.servico)+'</td><td>'+E(t.desc)+'</td><td><span class="tag">'+E(t.estado)+'</span></td></tr>').join("")+'</table></div>':'<div class="mut">Nada pendente.</div>')+'</div>';
+  $("#mon").onchange=e=>{mon=e.target.value||mon;dash()};
+}
+function list(){
+  const q=fQ.toLowerCase(),today=new Date().toISOString().slice(0,10);
+  const a=T.filter(t=>(!fEst||(fEst==="_open"?isOpen(t):t.estado===fEst))&&(!q||[t.id,t.requerente,t.servico,t.cat,t.equip,t.desc,t.sol].join(" ").toLowerCase().includes(q))).sort((x,y)=>y.id-x.id);
+  $("#v-list").innerHTML=
+  '<div class="row"><input id="q" placeholder="Pesquisar…" value="'+E(fQ)+'"><select id="fe"><option value="">Todos os estados</option><option value="_open">Só abertos</option>'+EST.map(s=>'<option'+(fEst===s?" selected":"")+'>'+s+'</option>').join("")+'</select>'+
+  '<button id="csv">Exportar CSV</button><button id="bk">Cópia (JSON)</button><button id="imp">Importar cópia</button><input type="file" id="fi" accept=".json" class="hide"></div>'+
+  '<div class="card tw"><table><tr><th>#</th><th>Abertura</th><th>Requerente</th><th>Tipo</th><th>Categoria</th><th>Prio.</th><th>Estado</th><th>Prazo</th><th>Tempo</th><th>Descrição</th><th></th></tr>'+
+  (a.map(t=>'<tr><td>'+t.id+'</td><td>'+fd(t.abertura)+'</td><td>'+E(t.requerente)+'<br><span class="mut">'+E(t.servico)+'</span></td><td>'+E(t.tipo)+'</td><td>'+E(t.cat)+(t.equip?'<br><span class="mut">'+E(t.equip)+'</span>':'')+'</td><td>'+E(t.pri)+'</td><td><span class="tag">'+E(t.estado)+'</span></td><td class="'+(isOpen(t)&&t.prazo&&t.prazo<today?"late":"")+'">'+fd(t.prazo)+'</td><td>'+(t.min?hrs(+t.min):"")+'</td><td>'+E(t.desc)+(t.sol?'<br><span class="mut">→ '+E(t.sol)+'</span>':'')+'</td><td style="white-space:nowrap"><button data-e="'+t.id+'">Editar</button> <button data-d="'+t.id+'">×</button></td></tr>').join("")||'<tr><td colspan="11" class="mut">Sem tickets.</td></tr>')+'</table></div>';
+  $("#q").oninput=e=>{fQ=e.target.value;const p=e.target.selectionStart;list();const n=$("#q");n.focus();n.setSelectionRange(p,p)};
+  $("#fe").onchange=e=>{fEst=e.target.value;list()};
+  $("#v-list").querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{edit=T.find(t=>t.id===+b.dataset.e);go("form")});
+  $("#v-list").querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>rm(+b.dataset.d));
+  $("#csv").onclick=exportCsv;$("#bk").onclick=()=>saveFile("tickets-copia-"+nowLocal().slice(0,10)+".json",JSON.stringify(T,null,1));
+  $("#imp").onclick=()=>$("#fi").click();
+  $("#fi").onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    try{const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw 0;
+      if(!confirm("Importar "+arr.length+" tickets? Os que tiverem o mesmo número serão substituídos."))return;
+      await pywebview.api.importar(arr.filter(t=>t&&typeof t.id==="number"));await reload()
+      note("Importação concluída.")}catch(x){note("Ficheiro inválido.")}
+  };
+}
+async function saveFile(filename,data){try{await pywebview.api.guardar_ficheiro(filename,data)}catch(e){note("Não foi possível guardar o ficheiro.")}}
+function exportCsv(){
+  const h=["id","abertura","fecho","requerente","servico","tipo","categoria","prioridade","estado","equipamento_ref","prazo","minutos","descricao","solucao"];
+  const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const rows=T.slice().sort((a,b)=>a.id-b.id).map(t=>[t.id,t.abertura,t.fecho,t.requerente,t.servico,t.tipo,t.cat,t.pri,t.estado,t.equip,t.prazo,t.min,t.desc,t.sol].map(q).join(";"));
+  saveFile("tickets-"+nowLocal().slice(0,10)+".csv","\ufeff"+h.join(";")+"\n"+rows.join("\n"));
+}
+function svOpts(cur){
+  const known=new Set(Object.values(SERV).flat());
+  const extra=[...new Set(T.map(x=>x.servico).concat(cur||[]))].filter(x=>x&&!known.has(x)).sort((a,b)=>a.localeCompare(b,"pt"));
+  const o=v=>'<option'+(v===cur?" selected":"")+'>'+E(v)+'</option>';
+  return '<option value="">—</option>'+Object.entries(SERV).map(([g,a])=>'<optgroup label="'+E(g)+'">'+a.map(o).join("")+'</optgroup>').join("")+(extra.length?'<optgroup label="Outros">'+extra.map(o).join("")+'</optgroup>':"")+'<option value="__new">+ Adicionar serviço…</option>'}
+function form(){
+  const t=edit||{id:nextId(),abertura:nowLocal(),tipo:"Incidente",pri:"Normal",estado:"Aberto",cat:CATS[0]};
+  const sel=(n,arr,v)=>'<select name="'+n+'">'+arr.map(o=>'<option'+(o===v?" selected":"")+'>'+o+'</option>').join("")+'</select>';
+  $("#v-form").innerHTML='<div class="card"><h2>'+(edit?"Editar ticket #"+t.id:"Novo ticket #"+t.id)+'</h2><form id="f">'+
+  '<label>Abertura<input type="datetime-local" name="abertura" value="'+E(t.abertura)+'" required></label>'+
+  '<label>Requerente<input name="requerente" value="'+E(t.requerente)+'" required></label>'+
+  '<label>Serviço / departamento<select name="servico" id="sv">'+svOpts(t.servico)+'</select></label>'+
+  '<label>Tipo'+sel("tipo",TIPO,t.tipo)+'</label><label>Categoria'+sel("cat",CATS,t.cat)+'</label>'+
+  '<label>Prioridade'+sel("pri",PRI,t.pri)+'</label><label>Estado'+sel("estado",EST,t.estado)+'</label>'+
+  '<label>Equipamento / referência<input name="equip" value="'+E(t.equip)+'" placeholder="ex.: impressora piso 1"></label>'+
+  '<label>Prazo<input type="date" name="prazo" value="'+E(t.prazo)+'"></label>'+
+  '<label>Tempo gasto (minutos)<input type="number" min="0" name="min" value="'+E(t.min)+'"></label>'+
+  '<label class="w">Descrição<textarea name="desc" required>'+E(t.desc)+'</textarea></label>'+
+  '<label class="w">Solução aplicada<textarea name="sol">'+E(t.sol)+'</textarea></label>'+
+  '<div class="w row"><button class="p" type="submit">Guardar</button><button type="button" id="cx">Cancelar</button></div></form></div>';
+  $("#cx").onclick=()=>{edit=null;go("list")};
+  $("#sv").onchange=e=>{const s=e.target;if(s.value!=="__new")return;const n=(prompt("Nome do novo serviço:")||"").trim();if(!n){s.value="";return}let o=[...s.options].find(x=>x.value===n);if(!o){o=new Option(n,n);s.add(o,s.options[s.options.length-1])}s.value=n};
+  $("#f").onsubmit=async e=>{
+    e.preventDefault();const o=Object.fromEntries(new FormData(e.target));
+    const n={...t,...o,id:t.id,min:o.min?+o.min:0};
+    n.fecho=n.estado==="Resolvido"?(t.fecho||nowLocal()):"";
+    await put(n);edit=null;go("list");
+  };
+}
+function go(v){view=v;render()}
+function render(){
+  $("#nav").innerHTML=[["dash","Dashboard"],["list","Tickets"],["form","+ Novo ticket"]].map(x=>'<button data-v="'+x[0]+'" class="'+(view===x[0]?"on":"")+'">'+x[1]+'</button>').join("");
+  $("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(b.dataset.v==="form")edit=null;go(b.dataset.v)});
+  ["dash","list","form"].forEach(v=>$("#v-"+v).classList.toggle("hide",v!==view));
+  if(view==="dash")dash();else if(view==="list")list();else form();
+}
+init();
+</script>
+</body>
+</html>
